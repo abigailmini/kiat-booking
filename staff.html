@@ -390,9 +390,9 @@ async function loadDay() {
         <div class="slot-time">${formatTime(s.start)}</div>
         <div class="slot-content">`;
 
-      if (s.status === 'blocked') {
-        html += `<div class="slot-empty">🚫 Blocked</div>
-          <div class="slot-actions"><button onclick="unblockSlot('${ds}','${s.start}')" title="Unblock">🔓</button></div>`;
+      if (s.status === 'blocked' && !booking) {
+        html += `<div class="slot-empty" style="font-size:0.78rem;color:var(--dim)">—</div>
+          <div class="slot-actions"><button onclick="openSlot('${ds}','${s.start}')" title="Open this slot" style="background:var(--accent-dim);border-color:rgba(74,222,128,0.3);color:var(--accent)">＋</button></div>`;
       } else if (booking) {
         const badgeClass = `badge-${booking.status}`;
         const statusLabel = booking.status === 'confirmed' ? 'Confirmed' : booking.status === 'attended' ? 'Attended' : booking.status === 'noshow' ? 'No-Show' : 'Cancelled';
@@ -410,8 +410,8 @@ async function loadDay() {
       } else if (s.status === 'past') {
         html += `<span class="slot-badge badge-available">Past</span>`;
       } else {
-        html += `<span class="slot-badge badge-available">Open</span>
-          <div class="slot-actions"><button onclick="blockSlot('${ds}','${s.start}')" title="Block">🔒</button></div>`;
+        html += `<span class="slot-badge badge-available" style="color:var(--accent)">● Open</span>
+          <div class="slot-actions"><button onclick="closeSlot('${ds}','${s.start}')" title="Close this slot" style="color:var(--red)">✕</button></div>`;
       }
       html += `</div></div>`;
     });
@@ -440,13 +440,13 @@ async function doAction(id, action) {
   loadDay();
 }
 
-async function blockSlot(date, start) {
-  await fetch(`${API}/staff/block`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({date,start_time:start,reason:'Blocked by trainer'}) });
+async function openSlot(date, start) {
+  await fetch(`${API}/staff/open`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({date,start_time:start}) });
   loadDay();
 }
 
-async function unblockSlot(date, start) {
-  await fetch(`${API}/staff/unblock`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({date,start_time:start}) });
+async function closeSlot(date, start) {
+  await fetch(`${API}/staff/close`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({date,start_time:start}) });
   loadDay();
 }
 
