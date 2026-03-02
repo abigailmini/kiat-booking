@@ -73,6 +73,37 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .modal-btns button{flex:1;padding:12px;border-radius:10px;font-family:inherit;font-size:0.85rem;cursor:pointer;font-weight:600;border:none}
 .btn-confirm{background:var(--accent);color:#000}
 .btn-cancel{background:none;border:1px solid var(--border)!important;color:var(--dim)}
+
+/* Tabs */
+.tabs{display:flex;gap:0;margin-bottom:0;border-bottom:1px solid var(--border);position:sticky;top:52px;background:var(--bg);z-index:9}
+.tab{flex:1;padding:12px;text-align:center;font-size:0.8rem;font-weight:500;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;transition:all 150ms}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover{color:var(--text)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Settings */
+.settings-section{margin-bottom:24px}
+.settings-section h4{font-size:0.8rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px}
+.sched-row{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:6px;flex-wrap:wrap}
+.sched-row .day-name{width:40px;font-weight:600;font-size:0.85rem}
+.sched-row input[type=time]{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 8px;font-family:inherit;font-size:0.8rem;outline:none}
+.sched-row input[type=time]:focus{border-color:var(--accent)}
+.sched-row input[type=number]{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 8px;font-family:inherit;font-size:0.8rem;width:60px;outline:none;text-align:center}
+.sched-row .toggle{width:40px;height:22px;border-radius:11px;border:none;cursor:pointer;position:relative;transition:background 150ms}
+.sched-row .toggle.on{background:var(--accent)}
+.sched-row .toggle.off{background:#333}
+.sched-row .toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left 150ms}
+.sched-row .toggle.on::after{left:20px}
+.sched-row .sched-detail{display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap}
+.sched-row .sched-detail span{font-size:0.72rem;color:var(--dim)}
+.settings-save{width:100%;padding:14px;background:var(--accent);color:#000;border:none;border-radius:10px;font-family:inherit;font-size:0.9rem;font-weight:700;cursor:pointer;margin-top:16px}
+.settings-save:hover{opacity:0.9}
+.config-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:6px}
+.config-row label{font-size:0.8rem;color:var(--text)}
+.config-row input{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 10px;font-family:inherit;font-size:0.85rem;width:120px;text-align:center;outline:none}
+.config-row input:focus{border-color:var(--accent)}
+.settings-msg{text-align:center;padding:8px;font-size:0.8rem;color:var(--accent);display:none}
 </style>
 </head>
 <body>
@@ -97,6 +128,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
     </div>
   </div>
 
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('bookings')">📅 Bookings</div>
+    <div class="tab" onclick="switchTab('settings')">⚙️ Schedule</div>
+  </div>
+
+  <div class="tab-content active" id="tab-bookings">
   <div class="container">
     <div class="stats-bar">
       <div class="stat"><div class="val" id="statBooked">0</div><div class="lbl">Booked</div></div>
@@ -109,7 +146,31 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
     </div>
     <div id="slotsContent"></div>
   </div>
-</div>
+  </div><!-- end tab-bookings -->
+
+  <div class="tab-content" id="tab-settings">
+  <div class="container">
+    <div class="settings-section">
+      <h4>Weekly Schedule</h4>
+      <div id="scheduleRows"></div>
+    </div>
+    <div class="settings-section">
+      <h4>Settings</h4>
+      <div class="config-row">
+        <label>Cutoff (hours before)</label>
+        <input type="number" id="cfgCutoff" min="0" max="24" step="0.5" value="2">
+      </div>
+      <div class="config-row">
+        <label>Session Types</label>
+        <input type="text" id="cfgTypes" style="width:200px;text-align:left" placeholder="PT, Group, Assessment">
+      </div>
+    </div>
+    <button class="settings-save" onclick="saveSettings()">💾 Save All Changes</button>
+    <div class="settings-msg" id="settingsMsg">✅ Saved!</div>
+  </div>
+  </div><!-- end tab-settings -->
+
+</div><!-- end app -->
 
 <div class="modal-overlay" id="manualModal">
   <div class="modal">
@@ -138,6 +199,113 @@ const AUTH_KEY = 'kiat_staff_auth';
 let currentDate = new Date();
 let slotsData = [];
 let sessionTypes = ['Personal Training','Group Session','Assessment'];
+let scheduleData = [];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab-content#tab-${tab}`).classList.add('active');
+  document.querySelectorAll('.tab')[tab==='bookings'?0:1].classList.add('active');
+  if (tab === 'settings') loadSettings();
+}
+
+async function loadSettings() {
+  try {
+    const [schedRes, cfgRes] = await Promise.all([
+      fetch(`${API}/staff/schedule`).then(r=>r.json()),
+      fetch(`${API}/config`).then(r=>r.json())
+    ]);
+    scheduleData = schedRes.schedule || [];
+    document.getElementById('cfgCutoff').value = cfgRes.cutoff_hours || '2';
+    document.getElementById('cfgTypes').value = cfgRes.session_types || 'Personal Training,Group Session,Assessment';
+    renderSchedule();
+  } catch(e) { console.error(e); }
+}
+
+function renderSchedule() {
+  const container = document.getElementById('scheduleRows');
+  let html = '';
+  for (let d = 0; d < 7; d++) {
+    const entry = scheduleData.find(s => s.day_of_week === d && s.status === 'active');
+    const isOn = !!entry;
+    html += `<div class="sched-row" data-day="${d}">
+      <div class="day-name">${DAYS[d]}</div>
+      <button class="toggle ${isOn?'on':'off'}" onclick="toggleDay(${d})" id="toggle-${d}"></button>
+      <div class="sched-detail" id="detail-${d}" style="${isOn?'':'opacity:0.3'}">
+        <input type="time" id="start-${d}" value="${entry?entry.start_time:'07:00'}" ${isOn?'':'disabled'}>
+        <span>to</span>
+        <input type="time" id="end-${d}" value="${entry?entry.end_time:'21:00'}" ${isOn?'':'disabled'}>
+        <span>·</span>
+        <input type="number" id="dur-${d}" value="${entry?entry.slot_duration_min:60}" min="15" max="180" step="15" ${isOn?'':'disabled'}>
+        <span>min</span>
+        <span>·</span>
+        <span>max</span>
+        <input type="number" id="max-${d}" value="${entry?entry.max_per_slot:1}" min="1" max="20" ${isOn?'':'disabled'}>
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function toggleDay(d) {
+  const btn = document.getElementById(`toggle-${d}`);
+  const detail = document.getElementById(`detail-${d}`);
+  const isOn = btn.classList.contains('on');
+  if (isOn) {
+    btn.classList.remove('on'); btn.classList.add('off');
+    detail.style.opacity = '0.3';
+    detail.querySelectorAll('input').forEach(i => i.disabled = true);
+  } else {
+    btn.classList.remove('off'); btn.classList.add('on');
+    detail.style.opacity = '1';
+    detail.querySelectorAll('input').forEach(i => i.disabled = false);
+  }
+}
+
+async function saveSettings() {
+  const btn = document.querySelector('.settings-save');
+  btn.textContent = 'Saving...'; btn.disabled = true;
+
+  try {
+    // Delete all existing schedule entries, then re-insert active ones
+    for (const existing of scheduleData) {
+      await fetch(`${API}/staff/schedule/${existing.id}`, { method: 'DELETE' });
+    }
+
+    for (let d = 0; d < 7; d++) {
+      const isOn = document.getElementById(`toggle-${d}`).classList.contains('on');
+      if (isOn) {
+        await fetch(`${API}/staff/schedule`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            day_of_week: d,
+            start_time: document.getElementById(`start-${d}`).value,
+            end_time: document.getElementById(`end-${d}`).value,
+            slot_duration_min: parseInt(document.getElementById(`dur-${d}`).value) || 60,
+            max_per_slot: parseInt(document.getElementById(`max-${d}`).value) || 1
+          })
+        });
+      }
+    }
+
+    // Save config
+    await fetch(`${API}/staff/config`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cutoff_hours: document.getElementById('cfgCutoff').value,
+        session_types: document.getElementById('cfgTypes').value
+      })
+    });
+
+    const msg = document.getElementById('settingsMsg');
+    msg.style.display = 'block';
+    setTimeout(() => msg.style.display = 'none', 2000);
+    await loadSettings(); // refresh
+  } catch(e) { alert('Save failed: ' + e.message); }
+
+  btn.textContent = '💾 Save All Changes'; btn.disabled = false;
+}
 
 // PIN Auth
 (function(){
