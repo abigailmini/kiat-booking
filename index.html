@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KIAT — Book Your Session</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0F0F0F;--card:#1A1A1A;--card-hover:#222;--accent:#4ADE80;--accent-dim:rgba(74,222,128,0.15);--text:#E8E8E8;--dim:#888;--border:rgba(255,255,255,0.08);--red:#EF4444;--yellow:#FBBF24}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased}
+
+.header{padding:20px;text-align:center;border-bottom:1px solid var(--border)}
+.brand{font-size:2rem;font-weight:800;letter-spacing:0.15em;color:var(--accent)}
+.brand-sub{font-size:0.75rem;color:var(--dim);letter-spacing:0.1em;margin-top:4px}
+
+.container{max-width:480px;margin:0 auto;padding:16px}
+
+/* Calendar */
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-header .month{font-size:1rem;font-weight:600}
+.cal-header button{background:none;border:1px solid var(--border);color:var(--dim);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center}
+.cal-header button:hover{border-color:var(--accent);color:var(--accent)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:20px}
+.cal-day-label{text-align:center;font-size:0.65rem;color:var(--dim);padding:6px 0;font-weight:500}
+.cal-day{text-align:center;padding:10px 0;border-radius:8px;font-size:0.85rem;cursor:pointer;border:1px solid transparent;transition:all 150ms}
+.cal-day:hover{border-color:var(--accent);background:var(--accent-dim)}
+.cal-day.selected{background:var(--accent);color:#000;font-weight:600;border-color:var(--accent)}
+.cal-day.today{border-color:var(--accent)}
+.cal-day.past{color:var(--dim);opacity:0.4;pointer-events:none}
+.cal-day.empty{pointer-events:none}
+
+/* Slots */
+.slots-title{font-size:0.85rem;color:var(--dim);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.08em}
+.slot{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer;transition:all 150ms}
+.slot:hover{border-color:var(--accent);background:var(--accent-dim)}
+.slot .time{font-size:0.95rem;font-weight:500}
+.slot .badge{font-size:0.7rem;padding:4px 10px;border-radius:6px;font-weight:500;letter-spacing:0.04em}
+.slot.available .badge{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(74,222,128,0.3)}
+.slot.full .badge{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.2)}
+.slot.blocked .badge,.slot.past .badge{background:rgba(255,255,255,0.05);color:var(--dim);border:1px solid var(--border)}
+.slot.full,.slot.blocked,.slot.past{opacity:0.5;cursor:default}
+
+.day-off{text-align:center;padding:40px 20px;color:var(--dim)}
+.day-off .icon{font-size:2rem;margin-bottom:8px}
+
+/* Booking Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:flex-end;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal{background:var(--card);border-radius:20px 20px 0 0;padding:24px 20px 32px;width:100%;max-width:480px;max-height:85vh;overflow-y:auto}
+.modal h3{font-size:1.1rem;font-weight:600;margin-bottom:20px}
+.modal label{display:block;font-size:0.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;margin-top:16px}
+.modal input,.modal select{width:100%;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:inherit;font-size:0.9rem;outline:none}
+.modal input:focus,.modal select:focus{border-color:var(--accent)}
+.modal select option{background:var(--bg)}
+.modal .slot-preview{background:var(--accent-dim);border:1px solid rgba(74,222,128,0.2);border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.modal .slot-preview .date{font-weight:600;color:var(--accent)}
+.modal .slot-preview .time{color:var(--text);font-size:0.9rem}
+.btn-book{width:100%;padding:16px;background:var(--accent);color:#000;border:none;border-radius:12px;font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer;margin-top:24px;letter-spacing:0.04em;transition:opacity 150ms}
+.btn-book:hover{opacity:0.9}
+.btn-book:disabled{opacity:0.4;cursor:not-allowed}
+.btn-close{width:100%;padding:12px;background:none;border:1px solid var(--border);color:var(--dim);border-radius:10px;font-family:inherit;font-size:0.85rem;cursor:pointer;margin-top:10px}
+
+/* Confirmation */
+.confirm-screen{display:none;text-align:center;padding:60px 20px}
+.confirm-screen.active{display:block}
+.confirm-check{font-size:4rem;margin-bottom:16px}
+.confirm-screen h2{font-size:1.3rem;font-weight:700;color:var(--accent);margin-bottom:8px}
+.confirm-screen p{color:var(--dim);font-size:0.9rem;line-height:1.6}
+.confirm-screen .details{background:var(--card);border-radius:12px;padding:16px;margin:20px 0;text-align:left}
+.confirm-screen .details div{display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem}
+.confirm-screen .details .label{color:var(--dim)}
+.btn-back{display:inline-block;margin-top:20px;padding:12px 32px;border:1px solid var(--border);border-radius:10px;color:var(--dim);background:none;font-family:inherit;cursor:pointer;font-size:0.85rem}
+
+.loading{text-align:center;padding:40px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand">KIAT</div>
+  <div class="brand-sub">BOOK YOUR SESSION</div>
+</div>
+
+<div class="container" id="mainView">
+  <div class="cal-header">
+    <button onclick="changeMonth(-1)">‹</button>
+    <div class="month" id="monthLabel"></div>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+  <div id="slotsContainer"></div>
+</div>
+
+<div class="confirm-screen" id="confirmScreen">
+  <div class="confirm-check">✅</div>
+  <h2>You're Booked!</h2>
+  <p>Your session has been confirmed.</p>
+  <div class="details" id="confirmDetails"></div>
+  <button class="btn-back" onclick="backToCalendar()">← Book Another</button>
+</div>
+
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+    <h3>Book Session</h3>
+    <div class="slot-preview" id="slotPreview"></div>
+    <label>Name *</label>
+    <input type="text" id="bookName" placeholder="Your name" autocomplete="name">
+    <label>Phone *</label>
+    <input type="tel" id="bookPhone" placeholder="+60..." autocomplete="tel">
+    <label>Session Type</label>
+    <select id="bookType"></select>
+    <button class="btn-book" id="btnSubmit" onclick="submitBooking()">CONFIRM BOOKING</button>
+    <button class="btn-close" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<script>
+const API = 'https://api.makiisushi.com/kiat';
+let currentMonth = new Date();
+let selectedDate = null;
+let selectedSlot = null;
+let sessionTypes = ['Personal Training','Group Session','Assessment'];
+
+// Init
+(async () => {
+  try {
+    const cfg = await fetch(`${API}/config`).then(r=>r.json());
+    if (cfg.session_types) sessionTypes = cfg.session_types.split(',');
+  } catch(e) {}
+  const sel = document.getElementById('bookType');
+  sessionTypes.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+  renderCalendar();
+})();
+
+function renderCalendar() {
+  const year = currentMonth.getFullYear(), month = currentMonth.getMonth();
+  document.getElementById('monthLabel').textContent = new Date(year, month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  ['S','M','T','W','T','F','S'].forEach(d => { grid.innerHTML += `<div class="cal-day-label">${d}</div>`; });
+
+  const first = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  for (let i = 0; i < first; i++) grid.innerHTML += `<div class="cal-day empty"></div>`;
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(year, month, d);
+    const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isPast = dt < today;
+    const isToday = dt.getTime() === today.getTime();
+    const isSel = selectedDate === dateStr;
+    grid.innerHTML += `<div class="cal-day ${isPast?'past':''} ${isToday?'today':''} ${isSel?'selected':''}" onclick="selectDate('${dateStr}')">${d}</div>`;
+  }
+}
+
+async function selectDate(dateStr) {
+  selectedDate = dateStr;
+  renderCalendar();
+  const container = document.getElementById('slotsContainer');
+  container.innerHTML = '<div class="loading">Loading slots...</div>';
+
+  try {
+    const data = await fetch(`${API}/availability?date=${dateStr}`).then(r=>r.json());
+    if (data.dayOff) {
+      container.innerHTML = '<div class="day-off"><div class="icon">😴</div>Day Off — No sessions available</div>';
+      return;
+    }
+    if (!data.slots || !data.slots.length) {
+      container.innerHTML = '<div class="day-off"><div class="icon">📅</div>No slots configured</div>';
+      return;
+    }
+
+    const d = new Date(dateStr + 'T00:00:00+08:00');
+    const dayName = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    let html = `<div class="slots-title">${dayName}</div>`;
+    data.slots.forEach(s => {
+      const clickable = s.status === 'available';
+      const labels = { available: 'AVAILABLE', full: 'FULL', blocked: 'BLOCKED', past: 'CLOSED' };
+      html += `<div class="slot ${s.status}" ${clickable ? `onclick="openBooking('${dateStr}','${s.start}','${s.end}')"` : ''}>
+        <div class="time">${formatTime(s.start)} — ${formatTime(s.end)}</div>
+        <div class="badge">${labels[s.status] || s.status}</div>
+      </div>`;
+    });
+    container.innerHTML = html;
+  } catch(e) {
+    container.innerHTML = '<div class="loading">Failed to load slots</div>';
+  }
+}
+
+function formatTime(t) {
+  const [h,m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${ampm}`;
+}
+
+function openBooking(date, start, end) {
+  selectedSlot = { date, start, end };
+  const d = new Date(date + 'T00:00:00+08:00');
+  document.getElementById('slotPreview').innerHTML = `
+    <div class="date">${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+    <div class="time">${formatTime(start)} — ${formatTime(end)}</div>`;
+  document.getElementById('bookingModal').classList.add('active');
+  document.getElementById('bookName').focus();
+}
+
+function closeModal() {
+  document.getElementById('bookingModal').classList.remove('active');
+}
+
+async function submitBooking() {
+  const name = document.getElementById('bookName').value.trim();
+  const phone = document.getElementById('bookPhone').value.trim();
+  const type = document.getElementById('bookType').value;
+  if (!name || !phone) { alert('Please fill in name and phone'); return; }
+
+  const btn = document.getElementById('btnSubmit');
+  btn.disabled = true; btn.textContent = 'BOOKING...';
+
+  try {
+    const r = await fetch(`${API}/book`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: selectedSlot.date, start_time: selectedSlot.start, name, phone, session_type: type })
+    }).then(r => r.json());
+
+    if (r.error) { alert(r.error); btn.disabled = false; btn.textContent = 'CONFIRM BOOKING'; return; }
+
+    closeModal();
+    document.getElementById('mainView').style.display = 'none';
+    const cs = document.getElementById('confirmScreen');
+    cs.classList.add('active');
+    document.getElementById('confirmDetails').innerHTML = `
+      <div><span class="label">Name</span><span>${name}</span></div>
+      <div><span class="label">Date</span><span>${selectedSlot.date}</span></div>
+      <div><span class="label">Time</span><span>${formatTime(selectedSlot.start)} — ${formatTime(selectedSlot.end)}</span></div>
+      <div><span class="label">Type</span><span>${type}</span></div>`;
+
+    // Reset form
+    document.getElementById('bookName').value = '';
+    document.getElementById('bookPhone').value = '';
+  } catch(e) {
+    alert('Booking failed. Please try again.');
+  }
+  btn.disabled = false; btn.textContent = 'CONFIRM BOOKING';
+}
+
+function backToCalendar() {
+  document.getElementById('confirmScreen').classList.remove('active');
+  document.getElementById('mainView').style.display = '';
+  if (selectedDate) selectDate(selectedDate);
+}
+
+function changeMonth(dir) {
+  currentMonth.setMonth(currentMonth.getMonth() + dir);
+  renderCalendar();
+  document.getElementById('slotsContainer').innerHTML = '';
+}
+</script>
+</body>
+</html>
